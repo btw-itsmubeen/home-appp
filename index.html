@@ -458,7 +458,7 @@
 
   <script>
     (function () {
-      const STORAGE_KEY = 'home_ledger_state_v8';
+      const STORAGE_KEY = 'home_ledger_state_v9';
       const SHEET_API_URL = 'https://script.google.com/macros/s/AKfycbw9WysY_-Zq6bEMpF90M1FH3JUnwLOq5136e_Z-Gt_04SYGKlPYxjvzFhCPvLok495/exec';
       const ROLES = ['Mom', 'Dad', 'Son'];
 
@@ -1702,30 +1702,41 @@
       async function pullFromSheet(notifyUser) {
         if (!SHEET_API_URL || !SHEET_API_URL.startsWith('https://')) return;
         const bustUrl = `${SHEET_API_URL}${SHEET_API_URL.includes('?') ? '&' : '?'}t=${Date.now()}`;
+
         try {
-          const resp = await fetchWithTimeout(bustUrl, { method: 'GET', cache: 'no-store' }, 7000);
+          const jsonpData = await fetchJsonpWithTimeout(bustUrl, 9000);
+          if (applySheetPayload(jsonpData)) {
+            const pCount = Array.isArray(jsonpData.profiles) ? jsonpData.profiles.length : 0;
+            const eCount = Array.isArray(jsonpData.entries) ? jsonpData.entries.length : 0;
+            if (notifyUser) {
+              showToast(`Synced from sheet (${pCount} profiles, ${eCount} entries).`);
+            }
+            return;
+          }
+        } catch (jsonpErr) {
+          // Fallback to direct fetch if JSONP script tag was blocked
+        }
+
+        try {
+          const resp = await fetchWithTimeout(bustUrl, { method: 'GET', cache: 'no-store' }, 8000);
           if (resp && resp.ok) {
             const text = await resp.text();
             const parsed = JSON.parse(text);
             if (applySheetPayload(parsed)) {
-              if (notifyUser) showToast('Synced latest profiles and entries from Google Sheet.');
+              const pCount = Array.isArray(parsed.profiles) ? parsed.profiles.length : 0;
+              const eCount = Array.isArray(parsed.entries) ? parsed.entries.length : 0;
+              if (notifyUser) {
+                showToast(`Synced from sheet (${pCount} profiles, ${eCount} entries).`);
+              }
               return;
             }
           }
-        } catch (fetchErr) {
-          // Fall back to JSONP script transport for strict mobile/GitHub Pages contexts
-        }
-
-        try {
-          const jsonpData = await fetchJsonpWithTimeout(bustUrl, 8000);
-          if (applySheetPayload(jsonpData)) {
-            if (notifyUser) showToast('Synced latest profiles and entries from Google Sheet.');
-            return;
-          }
-          if (notifyUser) showToast('Shared sheet responded, but data format was empty.');
-        } catch (jsonpErr) {
           if (notifyUser) {
-            showToast('Could not reach Google Sheet — check internet and Web App access set to Anyone.');
+            showToast('Sheet responded without valid data — deploy a New version in Apps Script.');
+          }
+        } catch (fetchErr) {
+          if (notifyUser) {
+            showToast('Sync failed — verify Apps Script is deployed as a New version with access set to Anyone.');
           }
         }
       }
