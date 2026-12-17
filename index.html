@@ -59,10 +59,13 @@
     <div class="w-full max-w-lg rounded-3xl border border-warm-200 bg-white p-6 sm:p-7 shadow-md space-y-5">
       <div class="flex items-center gap-3">
         <span class="inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-sage-600 text-white font-bold text-base">HL</span>
-        <div>
+        <div class="flex-1">
           <h1 class="text-xl font-bold tracking-tight text-stone-900">Home Ledger</h1>
           <p id="authSubtitle" class="text-xs sm:text-sm text-stone-500">Create family profiles with name &amp; role, then sign in</p>
         </div>
+        <button id="gateSyncBtn" type="button" class="rounded-xl border border-warm-200 bg-warm-50 px-2.5 py-1.5 text-xs font-medium text-stone-700 hover:bg-warm-100 transition">
+          Sync
+        </button>
       </div>
 
       <!-- Mode Switcher: Create Account vs Sign In -->
@@ -169,7 +172,7 @@
         <p class="text-xs sm:text-sm text-stone-500 mt-1">Family contributions, monthly bills &amp; fair share planner</p>
       </div>
 
-      <!-- Month Filter -->
+      <!-- Month Filter & Sync -->
       <div class="flex flex-wrap items-center gap-2">
         <label class="sr-only" for="monthFilter">Month</label>
         <select id="monthFilter" class="rounded-xl border border-warm-200 bg-white px-3 py-2 text-xs sm:text-sm font-medium text-stone-800 shadow-sm focus:border-sage-600 focus:outline-none">
@@ -177,6 +180,9 @@
           <option value="2026-11">November 2026</option>
           <option value="all">All Months</option>
         </select>
+        <button id="syncNowBtn" type="button" class="rounded-xl border border-warm-200 bg-white px-3 py-2 text-xs sm:text-sm font-medium text-stone-700 hover:bg-warm-100 transition">
+          Sync
+        </button>
       </div>
     </header>
 
@@ -452,7 +458,7 @@
 
   <script>
     (function () {
-      const STORAGE_KEY = 'home_ledger_state_v7';
+      const STORAGE_KEY = 'home_ledger_state_v8';
       const SHEET_API_URL = 'https://script.google.com/macros/s/AKfycbw9WysY_-Zq6bEMpF90M1FH3JUnwLOq5136e_Z-Gt_04SYGKlPYxjvzFhCPvLok495/exec';
       const ROLES = ['Mom', 'Dad', 'Son'];
 
@@ -1559,6 +1565,12 @@
 
         const dismissToastBtn = document.getElementById('dismissToastBtn');
         if (dismissToastBtn) dismissToastBtn.addEventListener('click', hideToast);
+
+        const syncNowBtn = document.getElementById('syncNowBtn');
+        if (syncNowBtn) syncNowBtn.addEventListener('click', () => pullFromSheet(true));
+
+        const gateSyncBtn = document.getElementById('gateSyncBtn');
+        if (gateSyncBtn) gateSyncBtn.addEventListener('click', () => pullFromSheet(true));
       }
 
       async function pushToSheet(payload) {
@@ -1575,26 +1587,37 @@
         }
       }
 
-      async function pullFromSheet() {
+      async function pullFromSheet(notifyUser) {
         if (!SHEET_API_URL || !SHEET_API_URL.startsWith('https://')) return;
         try {
-          const resp = await fetch(SHEET_API_URL, { method: 'GET' });
-          if (!resp.ok) return;
+          const bustUrl = `${SHEET_API_URL}${SHEET_API_URL.includes('?') ? '&' : '?'}t=${Date.now()}`;
+          const resp = await fetch(bustUrl, { method: 'GET', cache: 'no-store' });
+          if (!resp.ok) {
+            if (notifyUser) showToast('Could not reach shared sheet right now.');
+            return;
+          }
           const data = await resp.json();
-          if (!data || !data.ok) return;
+          if (!data || !data.ok) {
+            if (notifyUser) showToast('Shared sheet returned an unexpected format.');
+            return;
+          }
 
-          if (Array.isArray(data.profiles) && data.profiles.length > 0) {
+          if (Array.isArray(data.profiles)) {
             const sheetProfiles = data.profiles
               .filter((p) => p && p.Name && String(p.Name).trim())
               .map((p) => ({
                 name: String(p.Name).trim(),
                 role: ROLES.includes(String(p.Role)) ? String(p.Role) : 'Son',
-                passcode: p.Passcode !== undefined && p.Passcode !== null ? String(p.Passcode) : ''
+                passcode: p.Passcode !== undefined && p.Passcode !== null ? String(p.Passcode).trim() : ''
               }));
             if (sheetProfiles.length > 0) {
               state.profiles = sheetProfiles;
               if (!state.profiles.some((p) => p.name === state.activeProfileName)) {
                 state.activeProfileName = state.profiles[0].name;
+              }
+              state.hasCreatedAccount = true;
+              if (!state.authenticated) {
+                state.authMode = 'login';
               }
             }
           }
@@ -1621,15 +1644,14 @@
                   note: String(e.Note || '')
                 };
               });
-            if (sheetEntries.length > 0) {
-              state.entries = sheetEntries;
-            }
+            state.entries = sheetEntries;
           }
 
           saveState();
           renderAll();
+          if (notifyUser) showToast('Synced latest profiles and entries from Google Sheet.');
         } catch (err) {
-          // Keep cached local data if remote fetch fails
+          if (notifyUser) showToast('Sync failed — check that Web App access is set to Anyone.');
         }
       }
 
