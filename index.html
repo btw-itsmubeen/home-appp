@@ -452,7 +452,8 @@
 
   <script>
     (function () {
-      const STORAGE_KEY = 'home_ledger_state_v6';
+      const STORAGE_KEY = 'home_ledger_state_v7';
+      const SHEET_API_URL = 'https://script.google.com/macros/s/AKfycbw9WysY_-Zq6bEMpF90M1FH3JUnwLOq5136e_Z-Gt_04SYGKlPYxjvzFhCPvLok495/exec';
       const ROLES = ['Mom', 'Dad', 'Son'];
 
       const DEFAULT_PROFILES = [];
@@ -1243,7 +1244,9 @@
               createAuthError.classList.add('hidden');
             }
 
-            state.profiles.push({ name: cleanName, role: cleanRole, passcode: cleanPass });
+            const newProfileObj = { name: cleanName, role: cleanRole, passcode: cleanPass };
+            state.profiles.push(newProfileObj);
+            pushToSheet({ action: 'add_profile', profile: newProfileObj });
             state.activeProfileName = cleanName;
             state.hasCreatedAccount = true;
             state.authenticated = false;
@@ -1382,6 +1385,13 @@
             };
 
             state.entries.unshift(newEntry);
+            pushToSheet({
+              action: 'add_entry',
+              entry: {
+                ...newEntry,
+                month: dateVal.slice(0, 7)
+              }
+            });
             if (dateVal.length >= 7 && state.month !== 'all') {
               const entryMonth = dateVal.slice(0, 7);
               const monthSel = document.getElementById('monthFilter');
@@ -1457,7 +1467,9 @@
               return;
             }
 
-            state.profiles.push({ name: cleanName, role: cleanRole });
+            const famProfileObj = { name: cleanName, role: cleanRole, passcode: '' };
+            state.profiles.push(famProfileObj);
+            pushToSheet({ action: 'add_profile', profile: famProfileObj });
             showToast(`Created ${cleanName} (${cleanRole}).`);
             saveState();
             if (nameInput) nameInput.value = '';
@@ -1549,10 +1561,83 @@
         if (dismissToastBtn) dismissToastBtn.addEventListener('click', hideToast);
       }
 
+      async function pushToSheet(payload) {
+        if (!SHEET_API_URL || !SHEET_API_URL.startsWith('https://')) return;
+        try {
+          await fetch(SHEET_API_URL, {
+            method: 'POST',
+            mode: 'no-cors',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify(payload)
+          });
+        } catch (err) {
+          // Keep local state working smoothly if offline or blocked
+        }
+      }
+
+      async function pullFromSheet() {
+        if (!SHEET_API_URL || !SHEET_API_URL.startsWith('https://')) return;
+        try {
+          const resp = await fetch(SHEET_API_URL, { method: 'GET' });
+          if (!resp.ok) return;
+          const data = await resp.json();
+          if (!data || !data.ok) return;
+
+          if (Array.isArray(data.profiles) && data.profiles.length > 0) {
+            const sheetProfiles = data.profiles
+              .filter((p) => p && p.Name && String(p.Name).trim())
+              .map((p) => ({
+                name: String(p.Name).trim(),
+                role: ROLES.includes(String(p.Role)) ? String(p.Role) : 'Son',
+                passcode: p.Passcode !== undefined && p.Passcode !== null ? String(p.Passcode) : ''
+              }));
+            if (sheetProfiles.length > 0) {
+              state.profiles = sheetProfiles;
+              if (!state.profiles.some((p) => p.name === state.activeProfileName)) {
+                state.activeProfileName = state.profiles[0].name;
+              }
+            }
+          }
+
+          if (Array.isArray(data.entries)) {
+            const sheetEntries = data.entries
+              .filter((e) => e && Number(e.Amount) > 0)
+              .map((e, idx) => {
+                const rawDate = e.Date instanceof Date
+                  ? e.Date.toISOString().slice(0, 10)
+                  : String(e.Date || '').slice(0, 10);
+                const rawMonth = e.Month
+                  ? String(e.Month).slice(0, 7)
+                  : rawDate.slice(0, 7);
+                return {
+                  id: String(e.ID || `sheet-${idx + 1}`),
+                  type: String(e.Type) === 'contribution' ? 'contribution' : 'expense',
+                  amount: Number(e.Amount || 0),
+                  date: rawDate || '2026-12-01',
+                  month: rawMonth || '2026-12',
+                  member: String(e.Member || state.activeProfileName || 'Member'),
+                  category: String(e.Category || (String(e.Type) === 'contribution' ? 'Contribution' : 'Other')),
+                  method: String(e.Method || ''),
+                  note: String(e.Note || '')
+                };
+              });
+            if (sheetEntries.length > 0) {
+              state.entries = sheetEntries;
+            }
+          }
+
+          saveState();
+          renderAll();
+        } catch (err) {
+          // Keep cached local data if remote fetch fails
+        }
+      }
+
       loadState();
       bindEvents();
       setEntryType('expense');
       renderAll();
+      pullFromSheet();
     })();
   </script>
 </body>
