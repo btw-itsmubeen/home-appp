@@ -1,0 +1,1559 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Home Ledger — Family Contributions & Monthly Expenses</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            sage: {
+              50: '#f4f7f5',
+              100: '#e6eee9',
+              600: '#2f6f55',
+              700: '#255944',
+              800: '#1e4737',
+            },
+            warm: {
+              50: '#faf9f6',
+              100: '#f3f1ec',
+              200: '#e5e1d8',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #faf9f6;
+      color: #1c221f;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+    .tab-active {
+      background-color: #2f6f55;
+      color: #ffffff;
+    }
+    .tab-inactive {
+      background-color: transparent;
+      color: #4b5550;
+    }
+    .tab-inactive:hover {
+      background-color: #e6eee9;
+      color: #1c221f;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-sage-100 selection:text-sage-800">
+  <!-- Account Creation & Role-Based Login Gate -->
+  <div id="authGateScreen" class="min-h-screen flex items-center justify-center px-4 py-8">
+    <div class="w-full max-w-lg rounded-3xl border border-warm-200 bg-white p-6 sm:p-7 shadow-md space-y-5">
+      <div class="flex items-center gap-3">
+        <span class="inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-sage-600 text-white font-bold text-base">HL</span>
+        <div>
+          <h1 class="text-xl font-bold tracking-tight text-stone-900">Home Ledger</h1>
+          <p id="authSubtitle" class="text-xs sm:text-sm text-stone-500">Create family profiles with name &amp; role, then sign in</p>
+        </div>
+      </div>
+
+      <!-- Mode Switcher: Create Account vs Sign In -->
+      <div class="grid grid-cols-2 gap-1.5 rounded-2xl bg-warm-100 p-1.5 border border-warm-200">
+        <button type="button" id="modeCreateBtn" class="rounded-xl bg-sage-600 py-2 px-3 text-xs sm:text-sm font-semibold text-white transition">
+          Create Account
+        </button>
+        <button type="button" id="modeLoginBtn" class="rounded-xl bg-transparent py-2 px-3 text-xs sm:text-sm font-semibold text-stone-700 hover:bg-white/60 transition">
+          Sign In
+        </button>
+      </div>
+
+      <!-- CREATE ACCOUNT PANEL -->
+      <div id="createAccountPanel" class="space-y-4">
+        <div class="rounded-2xl bg-warm-50 border border-warm-200 p-3.5 text-xs text-stone-600">
+          Each profile name can only be created once. Choose <strong>Mom</strong>, <strong>Dad</strong>, or <strong>Son</strong> when creating a profile.
+        </div>
+
+        <form id="createAccountForm" class="space-y-3.5">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="newAccountName" class="block text-xs font-semibold uppercase tracking-wider text-stone-500 mb-1">Member Name</label>
+              <input id="newAccountName" type="text" placeholder="e.g. Name" required class="w-full rounded-xl border border-warm-200 bg-white px-3.5 py-2.5 text-sm text-stone-900 focus:border-sage-600 focus:outline-none" />
+            </div>
+
+            <div>
+              <label for="newAccountRole" class="block text-xs font-semibold uppercase tracking-wider text-stone-500 mb-1">Role</label>
+              <select id="newAccountRole" class="w-full rounded-xl border border-warm-200 bg-white px-3.5 py-2.5 text-sm text-stone-900 focus:border-sage-600 focus:outline-none">
+                <option value="Mom">Mom</option>
+                <option value="Dad">Dad</option>
+                <option value="Son">Son</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label for="newAccountPasscode" class="block text-xs font-semibold uppercase tracking-wider text-stone-500 mb-1">Create Passcode</label>
+            <input id="newAccountPasscode" type="password" inputmode="numeric" autocomplete="new-password" placeholder="Set a passcode for this profile" required class="w-full rounded-xl border border-warm-200 bg-white px-3.5 py-2.5 text-sm text-stone-900 focus:border-sage-600 focus:outline-none" />
+          </div>
+
+          <button type="submit" class="w-full rounded-xl bg-sage-600 py-2.5 px-4 text-sm font-semibold text-white hover:bg-sage-700 transition">
+            Create Profile
+          </button>
+        </form>
+
+        <div>
+          <div class="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-stone-500 mb-2">
+            <span>Created Profiles</span>
+            <span id="profileCountBadge">0 profiles</span>
+          </div>
+          <div id="createdProfilesList" class="space-y-2"></div>
+        </div>
+
+        <div id="createAuthError" class="hidden rounded-xl border border-amber-700/25 bg-amber-50 px-3.5 py-2 text-xs font-medium text-amber-800">
+          Please enter a unique name and passcode.
+        </div>
+        <button type="button" id="enterAfterCreateBtn" class="w-full rounded-xl border border-sage-600 bg-sage-50 py-2.5 px-4 text-sm font-semibold text-sage-800 hover:bg-sage-100 transition">
+          Continue to Home Ledger
+        </button>
+      </div>
+
+      <!-- SIGN IN PANEL -->
+      <div id="signInPanel" class="hidden space-y-4">
+        <form id="loginForm" class="space-y-4">
+          <div>
+            <label for="loginProfileSelect" class="block text-xs font-semibold uppercase tracking-wider text-stone-500 mb-1.5">Select Account</label>
+            <select id="loginProfileSelect" class="w-full rounded-xl border border-warm-200 bg-white px-3.5 py-2.5 text-sm text-stone-900 focus:border-sage-600 focus:outline-none"></select>
+          </div>
+
+          <div>
+            <label for="loginPasscode" class="block text-xs font-semibold uppercase tracking-wider text-stone-500 mb-1.5">Passcode</label>
+            <input id="loginPasscode" type="password" inputmode="numeric" autocomplete="current-password" placeholder="Enter this profile's passcode" required class="w-full rounded-xl border border-warm-200 bg-white px-3.5 py-2.5 text-sm text-stone-900 focus:border-sage-600 focus:outline-none" />
+          </div>
+
+          <div id="loginError" class="hidden rounded-xl border border-amber-700/25 bg-amber-50 px-3.5 py-2 text-xs font-medium text-amber-800">
+            Incorrect passcode for this profile.
+          </div>
+
+          <button type="submit" class="w-full rounded-xl bg-sage-600 py-3 px-4 text-sm font-semibold text-white hover:bg-sage-700 transition">
+            Enter Home Ledger
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+    <div id="app" class="hidden max-w-3xl mx-auto px-3 sm:px-4 py-3 sm:py-6 pb-20 sm:pb-12">
+    <!-- Top-Right Compact Profile & Sign Out Bar -->
+    <div class="flex items-center justify-end gap-2 mb-2">
+      <span id="activeProfileChip" class="text-xs font-medium text-stone-600">
+        <span id="activeProfileBadge">Profile</span> (<span id="activeRoleBadge">Role</span>)
+      </span>
+      <button id="switchProfileBtn" type="button" class="rounded-lg border border-warm-200 bg-white px-2.5 py-1 text-xs font-semibold text-stone-700 hover:bg-warm-100 transition">
+        Sign Out
+      </button>
+    </div>
+    <!-- Top Header -->
+    <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-warm-200">
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-sage-600 text-white font-semibold text-sm">HL</span>
+          <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-stone-900">Home Ledger</h1>
+        </div>
+        <p class="text-xs sm:text-sm text-stone-500 mt-1">Family contributions, monthly bills &amp; fair share planner</p>
+      </div>
+
+      <!-- Month Filter -->
+      <div class="flex flex-wrap items-center gap-2">
+        <label class="sr-only" for="monthFilter">Month</label>
+        <select id="monthFilter" class="rounded-xl border border-warm-200 bg-white px-3 py-2 text-xs sm:text-sm font-medium text-stone-800 shadow-sm focus:border-sage-600 focus:outline-none">
+          <option value="2026-12">December 2026</option>
+          <option value="2026-11">November 2026</option>
+          <option value="all">All Months</option>
+        </select>
+      </div>
+    </header>
+
+    <!-- Primary Navigation Tabs -->
+    <nav aria-label="Primary Views" class="mt-4 grid grid-cols-4 gap-1.5 rounded-2xl bg-warm-100 p-1.5 border border-warm-200">
+      <button type="button" data-tab="overview" class="nav-tab tab-active rounded-xl py-2 px-2 text-xs sm:text-sm font-medium transition">
+        Overview
+      </button>
+      <button type="button" data-tab="add" class="nav-tab tab-inactive rounded-xl py-2 px-2 text-xs sm:text-sm font-medium transition">
+        + Add Entry
+      </button>
+      <button type="button" data-tab="ledger" class="nav-tab tab-inactive rounded-xl py-2 px-2 text-xs sm:text-sm font-medium transition">
+        Ledger
+      </button>
+      <button type="button" data-tab="family" class="nav-tab tab-inactive rounded-xl py-2 px-2 text-xs sm:text-sm font-medium transition">
+        Family &amp; Data
+      </button>
+    </nav>
+
+    <!-- Toast / Status Banner -->
+    <div id="statusToast" class="hidden mt-3 rounded-xl border border-sage-600/30 bg-sage-50 px-4 py-2.5 text-xs sm:text-sm font-medium text-sage-800 flex items-center justify-between gap-2">
+      <span id="statusToastText"></span>
+      <button type="button" id="dismissToastBtn" class="text-sage-700 hover:text-sage-900 font-semibold">Dismiss</button>
+    </div>
+
+    <!-- VIEW 1: OVERVIEW -->
+    <section id="view-overview" class="mt-5 space-y-5">
+      <!-- Hero Remaining Monthly Funds Banner -->
+      <div id="heroFundsBanner" class="rounded-3xl border border-sage-600/25 bg-gradient-to-br from-sage-700 via-sage-600 to-sage-800 p-5 sm:p-7 text-white shadow-md">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <span id="heroPeriodLabel" class="text-xs sm:text-sm font-semibold uppercase tracking-wider text-sage-100">
+            Funds Left This Month • December 2026
+          </span>
+          <span id="heroBurnBadge" class="inline-flex self-start sm:self-auto items-center rounded-full bg-white/15 px-3 py-1 text-xs font-semibold text-white">
+            0% of pool spent
+          </span>
+        </div>
+
+        <div id="heroFundsLeft" class="mt-2 text-4xl sm:text-6xl font-bold tracking-tight text-white">
+          0
+        </div>
+
+        <p id="heroFundsSub" class="mt-2 text-xs sm:text-sm text-sage-100">
+          Remaining from monthly family contributions after expenses
+        </p>
+
+        <div class="mt-4">
+          <div class="h-2.5 w-full rounded-full bg-black/20 overflow-hidden">
+            <div id="heroSpendBar" class="h-full rounded-full bg-white transition-all duration-300" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Member Fair Share & Contribution Status -->
+      <div class="rounded-2xl border border-warm-200 bg-white p-4 sm:p-5 shadow-sm">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-3 border-b border-warm-100">
+          <div>
+            <h2 class="text-base sm:text-lg font-semibold text-stone-900">Member Contributions vs. Equal Share</h2>
+            <p id="fairShareSubtitle" class="text-xs sm:text-sm text-stone-500">Equal split across active members</p>
+          </div>
+          <span id="targetShareBadge" class="inline-flex self-start sm:self-auto items-center rounded-full bg-sage-50 px-3 py-1 text-xs font-semibold text-sage-700 border border-sage-600/20">
+            Target / member: 0
+          </span>
+        </div>
+        <div id="memberBalancesList" class="mt-4 space-y-3"></div>
+      </div>
+
+      <!-- Category Breakdown -->
+      <div class="rounded-2xl border border-warm-200 bg-white p-4 sm:p-5 shadow-sm">
+        <div class="flex items-center justify-between pb-3 border-b border-warm-100">
+          <div>
+            <h2 class="text-base sm:text-lg font-semibold text-stone-900">Expense Breakdown by Category</h2>
+            <p class="text-xs sm:text-sm text-stone-500">Where household funds went</p>
+          </div>
+        </div>
+        <div id="categoryBreakdownList" class="mt-4 space-y-3"></div>
+      </div>
+    </section>
+
+    <!-- VIEW 2: ADD ENTRY -->
+    <section id="view-add" class="hidden mt-5">
+      <div class="rounded-2xl border border-warm-200 bg-white p-4 sm:p-6 shadow-sm">
+        <h2 class="text-lg font-semibold text-stone-900">Log a Contribution or Expense</h2>
+        <p id="addEntryPermissionHint" class="text-xs sm:text-sm text-stone-500 mt-0.5">Keep entries clear so everyone understands monthly balances.</p>
+
+        <div id="viewerAddNotice" class="hidden mt-4 rounded-xl border border-amber-700/25 bg-amber-50 p-4 text-xs sm:text-sm text-amber-800">
+          Your current role is <strong>Viewer</strong> (read-only). Switch to an <strong>Admin</strong> or <strong>Contributor</strong> profile to log new entries.
+        </div>
+
+        <form id="entryForm" class="mt-4 space-y-4">
+          <!-- Entry Type Toggle -->
+          <div>
+            <span class="block text-xs font-semibold uppercase tracking-wider text-stone-500 mb-1.5">Entry Type</span>
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" id="typeExpenseBtn" data-entry-type="expense" class="entry-type-btn rounded-xl border-2 border-sage-600 bg-sage-600 py-2.5 px-3 text-sm font-semibold text-white transition">
+                Expense (Money Out)
+              </button>
+              <button type="button" id="typeContributionBtn" data-entry-type="contribution" class="entry-type-btn rounded-xl border border-warm-200 bg-warm-50 py-2.5 px-3 text-sm font-semibold text-stone-700 hover:bg-warm-100 transition">
+                Contribution (Money In)
+              </button>
+            </div>
+            <input type="hidden" id="entryType" value="expense" />
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <!-- Amount -->
+            <div>
+              <label for="entryAmount" class="block text-xs font-semibold uppercase tracking-wider text-stone-500 mb-1">Amount</label>
+              <input id="entryAmount" type="number" step="0.01" min="0.01" placeholder="e.g. 1250" required class="w-full rounded-xl border border-warm-200 bg-white px-3.5 py-2.5 text-sm text-stone-900 focus:border-sage-600 focus:outline-none" />
+            </div>
+
+            <!-- Date -->
+            <div>
+              <label for="entryDate" class="block text-xs font-semibold uppercase tracking-wider text-stone-500 mb-1">Date</label>
+              <input id="entryDate" type="date" value="2026-12-17" required class="w-full rounded-xl border border-warm-200 bg-white px-3.5 py-2.5 text-sm text-stone-900 focus:border-sage-600 focus:outline-none" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <!-- Family Member -->
+            <div>
+              <label for="entryMember" class="block text-xs font-semibold uppercase tracking-wider text-stone-500 mb-1">Family Member</label>
+              <select id="entryMember" class="w-full rounded-xl border border-warm-200 bg-white px-3.5 py-2.5 text-sm text-stone-900 focus:border-sage-600 focus:outline-none"></select>
+            </div>
+
+            <!-- Category (for expenses) / Method (for contributions) -->
+            <div id="categoryFieldWrap">
+              <label for="entryCategory" class="block text-xs font-semibold uppercase tracking-wider text-stone-500 mb-1">Category</label>
+              <select id="entryCategory" class="w-full rounded-xl border border-warm-200 bg-white px-3.5 py-2.5 text-sm text-stone-900 focus:border-sage-600 focus:outline-none">
+                <option value="Groceries">Groceries</option>
+                <option value="Utilities & Bills">Utilities &amp; Bills</option>
+                <option value="Rent / Housing">Rent / Housing</option>
+                <option value="Dining & Treats">Dining &amp; Treats</option>
+                <option value="Household Supplies">Household Supplies</option>
+                <option value="Transport & Fuel">Transport &amp; Fuel</option>
+                <option value="Health & Care">Health &amp; Care</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+
+            <div id="methodFieldWrap" class="hidden">
+              <label for="entryMethod" class="block text-xs font-semibold uppercase tracking-wider text-stone-500 mb-1">Payment Method</label>
+              <select id="entryMethod" class="w-full rounded-xl border border-warm-200 bg-white px-3.5 py-2.5 text-sm text-stone-900 focus:border-sage-600 focus:outline-none">
+                <option value="Bank Transfer">Bank Transfer</option>
+                <option value="Cash">Cash</option>
+                <option value="Mobile Money">Mobile Money</option>
+                <option value="Card">Card</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Note -->
+          <div>
+            <label for="entryNote" class="block text-xs font-semibold uppercase tracking-wider text-stone-500 mb-1">Description / Note</label>
+            <input id="entryNote" type="text" placeholder="e.g. Weekly vegetables and rice bag" class="w-full rounded-xl border border-warm-200 bg-white px-3.5 py-2.5 text-sm text-stone-900 focus:border-sage-600 focus:outline-none" />
+          </div>
+
+          <div class="pt-2 flex flex-col sm:flex-row gap-2.5">
+            <button type="submit" id="saveEntryBtn" class="flex-1 rounded-xl bg-sage-600 py-3 px-4 text-sm font-semibold text-white hover:bg-sage-700 transition">
+              Save Entry
+            </button>
+            <button type="button" id="resetFormBtn" class="rounded-xl border border-warm-200 bg-white py-3 px-4 text-sm font-medium text-stone-700 hover:bg-warm-50 transition">
+              Clear
+            </button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- VIEW 3: LEDGER -->
+    <section id="view-ledger" class="hidden mt-5 space-y-4">
+      <div class="rounded-2xl border border-warm-200 bg-white p-4 shadow-sm flex flex-col sm:flex-row gap-3 sm:items-center sm:justify-between">
+        <div class="flex flex-wrap gap-2">
+          <select id="filterType" class="rounded-xl border border-warm-200 bg-warm-50 px-3 py-2 text-xs sm:text-sm font-medium text-stone-800 focus:border-sage-600 focus:outline-none">
+            <option value="all">All Types</option>
+            <option value="expense">Expenses Only</option>
+            <option value="contribution">Contributions Only</option>
+          </select>
+
+          <select id="filterMember" class="rounded-xl border border-warm-200 bg-warm-50 px-3 py-2 text-xs sm:text-sm font-medium text-stone-800 focus:border-sage-600 focus:outline-none">
+            <option value="all">All Members</option>
+          </select>
+        </div>
+
+        <input id="filterSearch" type="search" placeholder="Search note or category..." class="rounded-xl border border-warm-200 bg-warm-50 px-3 py-2 text-xs sm:text-sm text-stone-800 focus:border-sage-600 focus:outline-none" />
+      </div>
+
+      <div id="ledgerList" class="space-y-2.5"></div>
+    </section>
+
+    <!-- VIEW 4: FAMILY & DATA -->
+    <section id="view-family" class="hidden mt-5 space-y-5">
+      <!-- Household Profiles & Roles -->
+      <div class="rounded-2xl border border-warm-200 bg-white p-4 sm:p-5 shadow-sm">
+        <h2 class="text-base sm:text-lg font-semibold text-stone-900">Household Profiles &amp; Editing Access</h2>
+        <p id="familyAccessNote" class="text-xs sm:text-sm text-stone-500 mt-0.5">Everyone listed here is included in the monthly equal-share calculation.</p>
+
+        <form id="addMemberForm" class="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <input id="newMemberName" type="text" placeholder="Member name..." required class="rounded-xl border border-warm-200 bg-white px-3.5 py-2 text-sm text-stone-900 focus:border-sage-600 focus:outline-none" />
+          <select id="newMemberRole" class="rounded-xl border border-warm-200 bg-white px-3 py-2 text-sm text-stone-900 focus:border-sage-600 focus:outline-none">
+            <option value="Mom">Mom</option>
+            <option value="Dad">Dad</option>
+            <option value="Son">Son</option>
+          </select>
+          <button type="submit" id="addMemberBtn" class="rounded-xl bg-sage-600 px-4 py-2 text-sm font-semibold text-white hover:bg-sage-700 transition">
+            Add Profile
+          </button>
+        </form>
+
+        <div id="memberChipsList" class="mt-4 space-y-2"></div>
+      </div>
+
+      <!-- CSV Export / Backup -->
+      <div class="rounded-2xl border border-warm-200 bg-white p-4 sm:p-5 shadow-sm space-y-3">
+        <h2 class="text-base sm:text-lg font-semibold text-stone-900">Spreadsheet Backup &amp; Export</h2>
+        <p class="text-xs sm:text-sm text-stone-500">
+          Download a CSV file you can open in Google Sheets or Excel as a monthly backup, or restore the sample household data.
+        </p>
+        <div class="flex flex-wrap gap-2.5 pt-1">
+          <button type="button" id="exportCsvBtn" class="rounded-xl bg-sage-600 px-4 py-2.5 text-xs sm:text-sm font-semibold text-white hover:bg-sage-700 transition">
+            Download CSV
+          </button>
+          <button type="button" id="restoreSampleBtn" class="rounded-xl border border-warm-200 bg-warm-50 px-4 py-2.5 text-xs sm:text-sm font-semibold text-stone-800 hover:bg-warm-100 transition">
+            Reset Sample Data
+          </button>
+        </div>
+        <div id="csvPreviewBox" class="hidden mt-3">
+          <label for="csvOutputArea" class="block text-xs font-semibold uppercase tracking-wider text-stone-500 mb-1">CSV Snapshot (Copy or Save)</label>
+          <textarea id="csvOutputArea" rows="5" readonly class="w-full rounded-xl border border-warm-200 bg-warm-50 p-3 font-mono text-xs text-stone-700"></textarea>
+        </div>
+      </div>
+
+      <!-- Phone Home Screen Setup -->
+      <div class="rounded-2xl border border-warm-200 bg-white p-4 sm:p-5 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <h2 class="text-base sm:text-lg font-semibold text-stone-900">Install on Phone Home Screen</h2>
+          <p class="text-xs sm:text-sm text-stone-500 mt-0.5">Add this web app to Android or iPhone once hosted online.</p>
+        </div>
+        <button id="openInstallGuideBtn" type="button" class="rounded-xl border border-sage-600 bg-sage-50 px-4 py-2 text-xs sm:text-sm font-semibold text-sage-700 hover:bg-sage-100 transition shrink-0">
+          Phone Install Guide
+        </button>
+      </div>
+    </section>
+
+    <!-- Phone Install Guide Modal -->
+    <div id="installModal" class="hidden fixed inset-0 z-50 bg-stone-900/50 flex items-center justify-center p-4">
+      <div class="max-w-md w-full rounded-2xl bg-white p-5 sm:p-6 shadow-xl border border-warm-200 space-y-4">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <h3 class="text-lg font-bold text-stone-900">Put This App on Your Phone</h3>
+            <p class="text-xs sm:text-sm text-stone-500 mt-0.5">Once hosted on a free web server, add it to your home screen.</p>
+          </div>
+          <button type="button" id="closeInstallModalBtn" class="rounded-lg px-2 py-1 text-sm font-semibold text-stone-500 hover:bg-warm-100">Close</button>
+        </div>
+
+        <div class="space-y-3 text-xs sm:text-sm text-stone-700">
+          <div class="rounded-xl bg-warm-50 p-3 border border-warm-200">
+            <div class="font-semibold text-stone-900">Android (Chrome)</div>
+            <p class="mt-1">Open your hosted link in Chrome, tap the <strong>three-dot menu</strong> in the top-right corner, and tap <strong>Add to Home screen</strong> or <strong>Install app</strong>.</p>
+          </div>
+          <div class="rounded-xl bg-warm-50 p-3 border border-warm-200">
+            <div class="font-semibold text-stone-900">iPhone (Safari)</div>
+            <p class="mt-1">Open your hosted link in Safari, tap the <strong>Share</strong> icon (square with arrow), scroll down, and tap <strong>Add to Home Screen</strong>.</p>
+          </div>
+        </div>
+
+        <button type="button" id="gotItInstallBtn" class="w-full rounded-xl bg-sage-600 py-2.5 text-sm font-semibold text-white hover:bg-sage-700 transition">
+          Got it
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'home_ledger_state_v6';
+      const ROLES = ['Mom', 'Dad', 'Son'];
+
+      const DEFAULT_PROFILES = [];
+
+      const DEFAULT_ENTRIES = [
+        {
+          id: 'e-101',
+          type: 'contribution',
+          amount: 14000,
+          date: '2026-12-01',
+          member: 'Member 1',
+          category: 'Contribution',
+          method: 'Bank Transfer',
+          note: 'December household contribution'
+        },
+        {
+          id: 'e-102',
+          type: 'contribution',
+          amount: 12000,
+          date: '2026-12-02',
+          member: 'Member 2',
+          category: 'Contribution',
+          method: 'Mobile Money',
+          note: 'December household contribution'
+        },
+        {
+          id: 'e-103',
+          type: 'contribution',
+          amount: 10000,
+          date: '2026-12-03',
+          member: 'Member 3',
+          category: 'Contribution',
+          method: 'Cash',
+          note: 'December household contribution'
+        },
+        {
+          id: 'e-104',
+          type: 'expense',
+          amount: 14500,
+          date: '2026-12-05',
+          member: 'Member 1',
+          category: 'Rent / Housing',
+          method: '',
+          note: 'Monthly home rent'
+        },
+        {
+          id: 'e-105',
+          type: 'expense',
+          amount: 5450,
+          date: '2026-12-08',
+          member: 'Member 2',
+          category: 'Groceries',
+          method: '',
+          note: 'Rice, lentils, cooking oil & vegetables'
+        },
+        {
+          id: 'e-106',
+          type: 'expense',
+          amount: 3400,
+          date: '2026-12-12',
+          member: 'Member 1',
+          category: 'Utilities & Bills',
+          method: '',
+          note: 'Electricity, gas & home internet bill'
+        },
+        {
+          id: 'e-107',
+          type: 'contribution',
+          amount: 24000,
+          date: '2026-11-02',
+          member: 'Member 1',
+          category: 'Contribution',
+          method: 'Bank Transfer',
+          note: 'November contribution'
+        },
+        {
+          id: 'e-108',
+          type: 'expense',
+          amount: 9200,
+          date: '2026-11-10',
+          member: 'Member 2',
+          category: 'Groceries',
+          method: '',
+          note: 'November pantry & fresh market'
+        }
+      ];
+
+      let state = {
+        authenticated: false,
+        hasCreatedAccount: false,
+        authMode: 'create',
+        activeProfileName: 'Member 1',
+        activeTab: 'overview',
+        month: '2026-12',
+        currency: '৳',
+        profiles: DEFAULT_PROFILES.map((p) => ({ ...p })),
+        entries: [...DEFAULT_ENTRIES],
+        filters: {
+          type: 'all',
+          member: 'all',
+          search: ''
+        }
+      };
+
+      function getCurrentProfile() {
+        const found = state.profiles.find((p) => p.name === state.activeProfileName);
+        return found || state.profiles[0] || { name: 'Member', role: 'Son' };
+      }
+
+      function canAddEntries() {
+        const role = getCurrentProfile().role;
+        return role === 'Dad' || role === 'Mom' || role === 'Son';
+      }
+
+      function canDeleteEntry(entry) {
+        const profile = getCurrentProfile();
+        if (profile.role === 'Dad') return true;
+        if (profile.role === 'Mom') return entry.member === profile.name;
+        return false;
+      }
+
+      function canManageProfiles() {
+        return getCurrentProfile().role === 'Dad';
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return;
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.profiles) && parsed.profiles.length > 0 && Array.isArray(parsed.entries)) {
+            const cleanProfiles = parsed.profiles
+              .filter((p) => p && typeof p.name === 'string' && p.name.trim())
+              .map((p) => ({
+                name: p.name.trim(),
+                role: ROLES.includes(p.role) ? p.role : 'Son',
+                passcode: typeof p.passcode === 'string' ? p.passcode : ''
+              }));
+            if (cleanProfiles.length > 0) {
+              const activeName = cleanProfiles.some((p) => p.name === parsed.activeProfileName)
+                ? parsed.activeProfileName
+                : cleanProfiles[0].name;
+              const hasCreatedAccount = Boolean(parsed.hasCreatedAccount);
+              state = {
+                authenticated: hasCreatedAccount ? false : Boolean(parsed.authenticated),
+                hasCreatedAccount: hasCreatedAccount,
+                authMode: hasCreatedAccount ? 'login' : (parsed.authMode === 'login' ? 'login' : 'create'),
+                activeProfileName: activeName,
+                activeTab: parsed.activeTab || 'overview',
+                month: parsed.month || '2026-12',
+                currency: typeof parsed.currency === 'string' && parsed.currency.trim() ? parsed.currency.trim() : '৳',
+                profiles: cleanProfiles,
+                entries: parsed.entries,
+                filters: {
+                  type: (parsed.filters && parsed.filters.type) || 'all',
+                  member: (parsed.filters && parsed.filters.member) || 'all',
+                  search: (parsed.filters && parsed.filters.search) || ''
+                }
+              };
+            }
+          }
+        } catch (err) {
+          // Fallback cleanly when storage is unavailable
+        }
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (err) {
+          // Ignore storage write errors in restricted frames
+        }
+      }
+
+      function showToast(message) {
+        const toast = document.getElementById('statusToast');
+        const text = document.getElementById('statusToastText');
+        if (!toast || !text) return;
+        text.textContent = message;
+        toast.classList.remove('hidden');
+      }
+
+      function hideToast() {
+        const toast = document.getElementById('statusToast');
+        if (toast) toast.classList.add('hidden');
+      }
+
+      function formatMoney(num) {
+        const safe = Number.isFinite(num) ? num : 0;
+        const sign = safe < 0 ? '-' : '';
+        const abs = Math.abs(safe);
+        const formatted = abs.toLocaleString(undefined, {
+          minimumFractionDigits: abs % 1 === 0 ? 0 : 2,
+          maximumFractionDigits: 2
+        });
+        return `${sign}${state.currency}${formatted}`;
+      }
+
+      function getFilteredByMonth() {
+        if (state.month === 'all') return state.entries;
+        return state.entries.filter((item) => typeof item.date === 'string' && item.date.startsWith(state.month));
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function setAuthMode(mode) {
+        state.authMode = mode === 'login' ? 'login' : 'create';
+        saveState();
+
+        const createBtn = document.getElementById('modeCreateBtn');
+        const loginBtn = document.getElementById('modeLoginBtn');
+        const createPanel = document.getElementById('createAccountPanel');
+        const loginPanel = document.getElementById('signInPanel');
+
+        const isCreate = state.authMode === 'create';
+        if (createBtn) {
+          createBtn.className = isCreate
+            ? 'rounded-xl bg-sage-600 py-2 px-3 text-xs sm:text-sm font-semibold text-white transition'
+            : 'rounded-xl bg-transparent py-2 px-3 text-xs sm:text-sm font-semibold text-stone-700 hover:bg-white/60 transition';
+        }
+        if (loginBtn) {
+          loginBtn.className = !isCreate
+            ? 'rounded-xl bg-sage-600 py-2 px-3 text-xs sm:text-sm font-semibold text-white transition'
+            : 'rounded-xl bg-transparent py-2 px-3 text-xs sm:text-sm font-semibold text-stone-700 hover:bg-white/60 transition';
+        }
+        if (createPanel) createPanel.classList.toggle('hidden', !isCreate);
+        if (loginPanel) loginPanel.classList.toggle('hidden', isCreate);
+      }
+
+      function renderAuthProfiles() {
+        const listEl = document.getElementById('createdProfilesList');
+        const badgeEl = document.getElementById('profileCountBadge');
+        const selectEl = document.getElementById('loginProfileSelect');
+
+        if (badgeEl) {
+          badgeEl.textContent = `${state.profiles.length} ${state.profiles.length === 1 ? 'profile' : 'profiles'}`;
+        }
+
+        if (listEl) {
+          listEl.innerHTML = state.profiles
+            .map((p) => {
+              const isSelected = p.name === state.activeProfileName;
+              const borderCls = isSelected ? 'border-sage-600 bg-sage-50' : 'border-warm-200 bg-warm-50';
+              return `
+                <div class="rounded-xl border ${borderCls} px-3.5 py-2.5 flex items-center justify-between gap-2">
+                  <div>
+                    <span class="text-sm font-semibold text-stone-900">${escapeHtml(p.name)}</span>
+                    <span class="ml-2 inline-flex items-center rounded-full bg-white border border-warm-200 px-2.5 py-0.5 text-xs font-medium text-stone-700">${escapeHtml(p.role)}</span>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <button type="button" data-choose-profile="${escapeHtml(p.name)}" class="choose-profile-btn rounded-lg border border-warm-200 bg-white px-2.5 py-1 text-xs font-medium text-stone-700 hover:bg-warm-100">
+                      ${isSelected ? 'Selected' : 'Use'}
+                    </button>
+                    ${state.profiles.length > 1 ? `<button type="button" data-delete-profile="${escapeHtml(p.name)}" class="delete-profile-btn text-xs font-medium text-stone-400 hover:text-amber-700">Remove</button>` : ''}
+                  </div>
+                </div>
+              `;
+            })
+            .join('');
+
+          listEl.querySelectorAll('.choose-profile-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const chosen = btn.getAttribute('data-choose-profile');
+              if (chosen) {
+                state.activeProfileName = chosen;
+                saveState();
+                renderAuthProfiles();
+              }
+            });
+          });
+
+          listEl.querySelectorAll('.delete-profile-btn').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              const targetName = btn.getAttribute('data-delete-profile');
+              if (!targetName || state.profiles.length <= 1) return;
+              state.profiles = state.profiles.filter((p) => p.name !== targetName);
+              if (state.activeProfileName === targetName) {
+                state.activeProfileName = state.profiles[0].name;
+              }
+              saveState();
+              renderAuthProfiles();
+            });
+          });
+        }
+
+        if (selectEl) {
+          selectEl.innerHTML = state.profiles
+            .map((p) => `<option value="${escapeHtml(p.name)}">${escapeHtml(p.name)} (${escapeHtml(p.role)})</option>`)
+            .join('');
+          selectEl.value = state.activeProfileName;
+        }
+      }
+
+      function syncAuthScreens() {
+        const gateScreen = document.getElementById('authGateScreen');
+        const appScreen = document.getElementById('app');
+        const profileBadge = document.getElementById('activeProfileBadge');
+        const roleBadge = document.getElementById('activeRoleBadge');
+        const current = getCurrentProfile();
+
+        if (profileBadge) profileBadge.textContent = current.name;
+        if (roleBadge) roleBadge.textContent = current.role;
+        if (gateScreen) gateScreen.classList.toggle('hidden', state.authenticated);
+        if (appScreen) appScreen.classList.toggle('hidden', !state.authenticated);
+
+        setAuthMode(state.authMode);
+        renderAuthProfiles();
+
+        const allowAdd = canAddEntries();
+        const viewerNotice = document.getElementById('viewerAddNotice');
+        const entryForm = document.getElementById('entryForm');
+        const hint = document.getElementById('addEntryPermissionHint');
+
+        if (viewerNotice) viewerNotice.classList.toggle('hidden', allowAdd);
+        if (entryForm) {
+          entryForm.querySelectorAll('input, select, button[type="submit"]').forEach((el) => {
+            el.disabled = !allowAdd;
+          });
+        }
+        if (hint) {
+          hint.textContent = allowAdd
+            ? `Signed in as ${current.name} (${current.role}) — you can log entries.`
+            : `Signed in as ${current.name} (Viewer) — entries are view-only.`;
+        }
+
+        const allowAdmin = canManageProfiles();
+        const addMemberForm = document.getElementById('addMemberForm');
+        const familyNote = document.getElementById('familyAccessNote');
+        if (addMemberForm) {
+          addMemberForm.querySelectorAll('input, select, button').forEach((el) => {
+            el.disabled = !allowAdmin;
+          });
+        }
+        if (familyNote) {
+          familyNote.textContent = allowAdmin
+            ? 'As Admin, you can add profiles, change roles, and remove members.'
+            : `Your role is ${current.role}. Only an Admin can add profiles, change roles, or remove members.`;
+        }
+      }
+
+      function setActiveTab(tabName) {
+        state.activeTab = tabName;
+        saveState();
+
+        const views = ['overview', 'add', 'ledger', 'family'];
+        views.forEach((v) => {
+          const el = document.getElementById(`view-${v}`);
+          if (el) el.classList.toggle('hidden', v !== tabName);
+        });
+
+        document.querySelectorAll('.nav-tab').forEach((btn) => {
+          const isCurrent = btn.getAttribute('data-tab') === tabName;
+          btn.classList.toggle('tab-active', isCurrent);
+          btn.classList.toggle('tab-inactive', !isCurrent);
+        });
+      }
+
+      function setEntryType(typeVal) {
+        const hidden = document.getElementById('entryType');
+        const expBtn = document.getElementById('typeExpenseBtn');
+        const conBtn = document.getElementById('typeContributionBtn');
+        const catWrap = document.getElementById('categoryFieldWrap');
+        const methWrap = document.getElementById('methodFieldWrap');
+
+        if (hidden) hidden.value = typeVal;
+
+        const isExpense = typeVal === 'expense';
+        if (expBtn) {
+          expBtn.className = isExpense
+            ? 'entry-type-btn rounded-xl border-2 border-sage-600 bg-sage-600 py-2.5 px-3 text-sm font-semibold text-white transition'
+            : 'entry-type-btn rounded-xl border border-warm-200 bg-warm-50 py-2.5 px-3 text-sm font-semibold text-stone-700 hover:bg-warm-100 transition';
+        }
+        if (conBtn) {
+          conBtn.className = !isExpense
+            ? 'entry-type-btn rounded-xl border-2 border-sage-600 bg-sage-600 py-2.5 px-3 text-sm font-semibold text-white transition'
+            : 'entry-type-btn rounded-xl border border-warm-200 bg-warm-50 py-2.5 px-3 text-sm font-semibold text-stone-700 hover:bg-warm-100 transition';
+        }
+        if (catWrap) catWrap.classList.toggle('hidden', !isExpense);
+        if (methWrap) methWrap.classList.toggle('hidden', isExpense);
+      }
+
+      function populateMemberSelects() {
+        const entryMember = document.getElementById('entryMember');
+        const filterMember = document.getElementById('filterMember');
+        const names = state.profiles.map((p) => p.name);
+        const current = getCurrentProfile();
+
+        if (entryMember) {
+          entryMember.innerHTML = names
+            .map((m) => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`)
+            .join('');
+          if (current.role === 'Mom' || current.role === 'Son' && names.includes(current.name)) {
+            entryMember.value = current.name;
+            entryMember.disabled = true;
+          } else {
+            entryMember.disabled = !canAddEntries();
+            if (names.includes(current.name)) {
+              entryMember.value = current.name;
+            }
+          }
+        }
+
+        if (filterMember) {
+          const currentFilter = state.filters.member;
+          filterMember.innerHTML =
+            `<option value="all">All Members</option>` +
+            names.map((m) => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join('');
+          filterMember.value = names.includes(currentFilter) ? currentFilter : 'all';
+        }
+      }
+
+      function getMonthHeadingLabel() {
+        const labels = {
+          '2026-12': 'December 2026',
+          '2026-11': 'November 2026',
+          'all': 'All Logged Months'
+        };
+        return labels[state.month] || state.month;
+      }
+
+      function renderOverview() {
+        const monthEntries = getFilteredByMonth();
+        const totalContributed = monthEntries
+          .filter((e) => e.type === 'contribution')
+          .reduce((acc, e) => acc + Number(e.amount || 0), 0);
+        const totalExpenses = monthEntries
+          .filter((e) => e.type === 'expense')
+          .reduce((acc, e) => acc + Number(e.amount || 0), 0);
+        const netBalance = totalContributed - totalExpenses;
+
+        const heroBanner = document.getElementById('heroFundsBanner');
+        const heroPeriod = document.getElementById('heroPeriodLabel');
+        const heroBurn = document.getElementById('heroBurnBadge');
+        const heroAmount = document.getElementById('heroFundsLeft');
+        const heroSub = document.getElementById('heroFundsSub');
+        const heroBar = document.getElementById('heroSpendBar');
+
+        const periodText = getMonthHeadingLabel();
+        const spentPct = totalContributed > 0
+          ? Math.min(100, Math.round((totalExpenses / totalContributed) * 100))
+          : (totalExpenses > 0 ? 100 : 0);
+
+        if (heroPeriod) {
+          heroPeriod.textContent = state.month === 'all'
+            ? `Funds Left (${periodText})`
+            : `Funds Left This Month • ${periodText}`;
+        }
+        if (heroAmount) heroAmount.textContent = formatMoney(netBalance);
+        if (heroBurn) {
+          heroBurn.textContent = totalContributed > 0
+            ? `${spentPct}% of contributions spent`
+            : `${totalExpenses > 0 ? 'No contributions logged yet' : '0% spent'}`;
+        }
+        if (heroSub) {
+          if (netBalance >= 0) {
+            heroSub.textContent = `${formatMoney(totalContributed)} contributed minus ${formatMoney(totalExpenses)} spent`;
+          } else {
+            heroSub.textContent = `Over budget by ${formatMoney(Math.abs(netBalance))} (${formatMoney(totalExpenses)} spent vs. ${formatMoney(totalContributed)} contributed)`;
+          }
+        }
+        if (heroBanner) {
+          heroBanner.className = netBalance >= 0
+            ? 'rounded-3xl border border-sage-600/25 bg-gradient-to-br from-sage-700 via-sage-600 to-sage-800 p-5 sm:p-7 text-white shadow-md'
+            : 'rounded-3xl border border-amber-700/30 bg-gradient-to-br from-amber-700 via-amber-600 to-stone-800 p-5 sm:p-7 text-white shadow-md';
+        }
+        if (heroBar) {
+          heroBar.style.width = `${spentPct}%`;
+        }
+
+        const names = state.profiles.map((p) => p.name);
+        const memberCount = names.length;
+        const targetPerMember = memberCount > 0 ? totalExpenses / memberCount : 0;
+
+        const fairSubtitle = document.getElementById('fairShareSubtitle');
+        const targetBadge = document.getElementById('targetShareBadge');
+        if (fairSubtitle) {
+          fairSubtitle.textContent = memberCount > 0
+            ? `Equal share of monthly expenses across ${memberCount} members`
+            : 'Add household profiles to calculate equal shares';
+        }
+        if (targetBadge) {
+          targetBadge.textContent = `Equal share: ${formatMoney(targetPerMember)}`;
+        }
+
+        const memberBalancesList = document.getElementById('memberBalancesList');
+        if (memberBalancesList) {
+          if (memberCount === 0) {
+            memberBalancesList.innerHTML = `<p class="text-sm text-stone-500">No members added yet.</p>`;
+          } else {
+            const maxContrib = Math.max(
+              1,
+              ...names.map((m) =>
+                monthEntries
+                  .filter((e) => e.type === 'contribution' && e.member === m)
+                  .reduce((sum, e) => sum + Number(e.amount || 0), 0)
+              )
+            );
+
+            memberBalancesList.innerHTML = names
+              .map((member) => {
+                const contributed = monthEntries
+                  .filter((e) => e.type === 'contribution' && e.member === member)
+                  .reduce((sum, e) => sum + Number(e.amount || 0), 0);
+                const paidExpenses = monthEntries
+                  .filter((e) => e.type === 'expense' && e.member === member)
+                  .reduce((sum, e) => sum + Number(e.amount || 0), 0);
+                const diffVsShare = contributed - targetPerMember;
+                const barWidth = Math.min(100, Math.round((contributed / maxContrib) * 100));
+
+                const statusLabel =
+                  diffVsShare >= 0
+                    ? `${formatMoney(diffVsShare)} above equal share`
+                    : `${formatMoney(Math.abs(diffVsShare))} below equal share`;
+                const statusColor = diffVsShare >= 0 ? 'text-sage-700' : 'text-amber-700';
+
+                return `
+                  <div class="rounded-xl border border-warm-100 bg-warm-50 p-3.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <span class="font-semibold text-sm text-stone-900">${escapeHtml(member)}</span>
+                        <span class="ml-2 text-xs text-stone-500">Paid directly: ${formatMoney(paidExpenses)}</span>
+                      </div>
+                      <div class="text-right">
+                        <span class="font-bold text-sm text-stone-900">Contributed ${formatMoney(contributed)}</span>
+                        <div class="text-xs font-medium ${statusColor}">${statusLabel}</div>
+                      </div>
+                    </div>
+                    <div class="mt-2 h-2 w-full rounded-full bg-warm-200 overflow-hidden">
+                      <div class="h-full rounded-full bg-sage-600 transition-all" style="width: ${barWidth}%"></div>
+                    </div>
+                  </div>
+                `;
+              })
+              .join('');
+          }
+        }
+
+        const categoryBreakdownList = document.getElementById('categoryBreakdownList');
+        if (categoryBreakdownList) {
+          const expensesOnly = monthEntries.filter((e) => e.type === 'expense');
+          if (expensesOnly.length === 0) {
+            categoryBreakdownList.innerHTML = `<p class="text-sm text-stone-500">No expenses logged for this period yet.</p>`;
+          } else {
+            const byCat = {};
+            expensesOnly.forEach((e) => {
+              const cat = e.category || 'Other';
+              byCat[cat] = (byCat[cat] || 0) + Number(e.amount || 0);
+            });
+            const sortedCats = Object.entries(byCat).sort((a, b) => b[1] - a[1]);
+
+            categoryBreakdownList.innerHTML = sortedCats
+              .map(([cat, amt]) => {
+                const pct = totalExpenses > 0 ? Math.round((amt / totalExpenses) * 100) : 0;
+                return `
+                  <div>
+                    <div class="flex items-center justify-between text-xs sm:text-sm">
+                      <span class="font-medium text-stone-800">${escapeHtml(cat)}</span>
+                      <span class="font-semibold text-stone-900">${formatMoney(amt)} <span class="text-stone-400 font-normal">(${pct}%)</span></span>
+                    </div>
+                    <div class="mt-1.5 h-2 w-full rounded-full bg-warm-100 overflow-hidden">
+                      <div class="h-full rounded-full bg-sage-600" style="width: ${pct}%"></div>
+                    </div>
+                  </div>
+                `;
+              })
+              .join('');
+          }
+        }
+      }
+
+      function renderLedger() {
+        const ledgerList = document.getElementById('ledgerList');
+        if (!ledgerList) return;
+
+        const monthEntries = getFilteredByMonth();
+        const searchTerm = (state.filters.search || '').trim().toLowerCase();
+
+        const filtered = monthEntries
+          .filter((item) => {
+            if (state.filters.type !== 'all' && item.type !== state.filters.type) return false;
+            if (state.filters.member !== 'all' && item.member !== state.filters.member) return false;
+            if (searchTerm) {
+              const hay = `${item.note || ''} ${item.category || ''} ${item.member || ''} ${item.method || ''}`.toLowerCase();
+              if (!hay.includes(searchTerm)) return false;
+            }
+            return true;
+          })
+          .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+
+        if (filtered.length === 0) {
+          ledgerList.innerHTML = `
+            <div class="rounded-2xl border border-warm-200 bg-white p-6 text-center text-sm text-stone-500">
+              No matching entries found. Try switching filters or add a new entry.
+            </div>
+          `;
+          return;
+        }
+
+        ledgerList.innerHTML = filtered
+          .map((item) => {
+            const isContrib = item.type === 'contribution';
+            const badgeClass = isContrib
+              ? 'bg-sage-50 text-sage-700 border-sage-600/20'
+              : 'bg-warm-100 text-stone-700 border-warm-200';
+            const amountClass = isContrib ? 'text-sage-700' : 'text-stone-900';
+            const prefix = isContrib ? '+' : '-';
+            const tagText = isContrib ? (item.method || 'Contribution') : (item.category || 'Expense');
+            const deletable = canDeleteEntry(item);
+
+            return `
+              <div class="rounded-2xl border border-warm-200 bg-white p-4 shadow-sm flex items-start justify-between gap-3">
+                <div class="min-w-0">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${badgeClass}">
+                      ${isContrib ? 'Contribution' : 'Expense'}
+                    </span>
+                    <span class="text-xs font-medium text-stone-600">${escapeHtml(item.member || 'Member')}</span>
+                    <span class="text-xs text-stone-400">•</span>
+                    <span class="text-xs text-stone-500">${escapeHtml(item.date || '')}</span>
+                    <span class="text-xs text-stone-500">• ${escapeHtml(tagText)}</span>
+                  </div>
+                  <p class="mt-1.5 text-sm font-medium text-stone-900 break-words">
+                    ${escapeHtml(item.note || (isContrib ? 'Household contribution' : 'Household expense'))}
+                  </p>
+                </div>
+
+                <div class="flex flex-col items-end shrink-0 gap-1.5">
+                  <span class="text-sm sm:text-base font-bold ${amountClass}">${prefix}${formatMoney(Number(item.amount || 0))}</span>
+                  ${deletable
+                    ? `<button type="button" data-delete-id="${escapeHtml(item.id)}" class="delete-entry-btn text-xs font-medium text-stone-400 hover:text-amber-700 transition">Remove</button>`
+                    : `<span class="text-[11px] text-stone-400">Locked</span>`}
+                </div>
+              </div>
+            `;
+          })
+          .join('');
+
+        ledgerList.querySelectorAll('.delete-entry-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const targetId = btn.getAttribute('data-delete-id');
+            const targetItem = state.entries.find((e) => e.id === targetId);
+            if (!targetItem || !canDeleteEntry(targetItem)) {
+              showToast('Your role does not allow removing this entry.');
+              return;
+            }
+            state.entries = state.entries.filter((e) => e.id !== targetId);
+            saveState();
+            renderAll();
+            showToast('Entry removed from ledger.');
+          });
+        });
+      }
+
+      function renderFamilyView() {
+        const listContainer = document.getElementById('memberChipsList');
+        if (!listContainer) return;
+
+        if (state.profiles.length === 0) {
+          listContainer.innerHTML = `<p class="text-sm text-stone-500">No profiles listed yet.</p>`;
+          return;
+        }
+
+        const allowAdmin = canManageProfiles();
+
+        listContainer.innerHTML = state.profiles
+          .map((prof) => {
+            const roleBadgeCls =
+              prof.role === 'Dad'
+                ? 'bg-sage-50 text-sage-800 border-sage-600/25'
+                : prof.role === 'Mom'
+                  ? 'bg-warm-100 text-stone-800 border-warm-200'
+                  : 'bg-stone-100 text-stone-600 border-stone-200';
+
+            const roleControl = allowAdmin
+              ? `<select data-role-member="${escapeHtml(prof.name)}" class="role-change-select rounded-lg border border-warm-200 bg-white px-2.5 py-1 text-xs font-medium text-stone-800">
+                   ${ROLES.map((r) => `<option value="${r}" ${prof.role === r ? 'selected' : ''}>${r}</option>`).join('')}
+                 </select>`
+              : `<span class="inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${roleBadgeCls}">${escapeHtml(prof.role)}</span>`;
+
+            const removeBtn = allowAdmin && state.profiles.length > 1
+              ? `<button type="button" data-remove-member="${escapeHtml(prof.name)}" class="remove-member-btn text-xs font-medium text-stone-400 hover:text-amber-700 transition">Remove</button>`
+              : '';
+
+            return `
+              <div class="rounded-xl border border-warm-200 bg-warm-50 px-3.5 py-2.5 flex items-center justify-between gap-2">
+                <div>
+                  <span class="font-semibold text-sm text-stone-900">${escapeHtml(prof.name)}</span>
+                  <span class="ml-2 text-xs text-stone-500">Role: ${escapeHtml(prof.role)}</span>
+                </div>
+                <div class="flex items-center gap-2">
+                  ${roleControl}
+                  ${removeBtn}
+                </div>
+              </div>
+            `;
+          })
+          .join('');
+
+        listContainer.querySelectorAll('.role-change-select').forEach((sel) => {
+          sel.addEventListener('change', () => {
+            if (!canManageProfiles()) return;
+            const targetName = sel.getAttribute('data-role-member');
+            const newRole = sel.value;
+            state.profiles = state.profiles.map((p) =>
+              p.name === targetName ? { ...p, role: ROLES.includes(newRole) ? newRole : p.role } : p
+            );
+            saveState();
+            renderAll();
+            showToast(`Updated ${targetName}'s role to ${newRole}.`);
+          });
+        });
+
+        listContainer.querySelectorAll('.remove-member-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            if (!canManageProfiles()) {
+              showToast('Only an Admin can remove household profiles.');
+              return;
+            }
+            const name = btn.getAttribute('data-remove-member');
+            if (state.profiles.length <= 1) {
+              showToast('Keep at least one household profile.');
+              return;
+            }
+            state.profiles = state.profiles.filter((p) => p.name !== name);
+            if (state.activeProfileName === name) {
+              state.activeProfileName = state.profiles[0].name;
+            }
+            saveState();
+            renderAll();
+            showToast(`Removed ${name} from household profiles.`);
+          });
+        });
+      }
+
+      function renderAll() {
+        const monthEl = document.getElementById('monthFilter');
+        const typeEl = document.getElementById('filterType');
+        const searchEl = document.getElementById('filterSearch');
+
+        if (monthEl) monthEl.value = state.month;
+        if (typeEl) typeEl.value = state.filters.type;
+        if (searchEl) searchEl.value = state.filters.search;
+
+        syncAuthScreens();
+        populateMemberSelects();
+        renderOverview();
+        renderLedger();
+        renderFamilyView();
+        setActiveTab(state.activeTab);
+      }
+
+      function bindEvents() {
+        const modeCreateBtn = document.getElementById('modeCreateBtn');
+        const modeLoginBtn = document.getElementById('modeLoginBtn');
+        if (modeCreateBtn) modeCreateBtn.addEventListener('click', () => setAuthMode('create'));
+        if (modeLoginBtn) modeLoginBtn.addEventListener('click', () => setAuthMode('login'));
+
+        const createAccountForm = document.getElementById('createAccountForm');
+        const createAuthError = document.getElementById('createAuthError');
+        if (createAccountForm) {
+          createAccountForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const nameInput = document.getElementById('newAccountName');
+            const roleSelect = document.getElementById('newAccountRole');
+            const passInput = document.getElementById('newAccountPasscode');
+            const cleanName = (nameInput ? nameInput.value : '').trim();
+            const cleanRole = roleSelect && ROLES.includes(roleSelect.value) ? roleSelect.value : 'Son';
+            const cleanPass = (passInput ? passInput.value : '').trim();
+
+            if (!cleanName || !cleanPass) return;
+
+            const alreadyExists = state.profiles.some((p) => p.name.toLowerCase() === cleanName.toLowerCase());
+            if (alreadyExists) {
+              if (createAuthError) {
+                createAuthError.textContent = `A profile named "${cleanName}" already exists. Profiles can only be created once.`;
+                createAuthError.classList.remove('hidden');
+              }
+              return;
+            }
+
+            if (createAuthError) {
+              createAuthError.classList.add('hidden');
+            }
+
+            state.profiles.push({ name: cleanName, role: cleanRole, passcode: cleanPass });
+            state.activeProfileName = cleanName;
+            state.hasCreatedAccount = true;
+            state.authenticated = false;
+            state.authMode = 'login';
+            saveState();
+            if (nameInput) nameInput.value = '';
+            if (passInput) passInput.value = '';
+            setAuthMode('login');
+            renderAuthProfiles();
+            if (loginError) loginError.classList.add('hidden');
+            if (loginPasscode) loginPasscode.value = '';
+            showToast(`Profile "${cleanName}" created. Sign in with your passcode.`);
+          });
+        }
+
+        const enterAfterCreateBtn = document.getElementById('enterAfterCreateBtn');
+        if (enterAfterCreateBtn) {
+          enterAfterCreateBtn.addEventListener('click', () => {
+            if (state.profiles.length === 0) {
+              if (createAuthError) {
+                createAuthError.textContent = 'Create at least one profile with a name and passcode first.';
+                createAuthError.classList.remove('hidden');
+              }
+              return;
+            }
+            if (createAuthError) createAuthError.classList.add('hidden');
+            state.authenticated = true;
+            saveState();
+            renderAll();
+            showToast(`Signed in as ${getCurrentProfile().name} (${getCurrentProfile().role}).`);
+          });
+        }
+
+        const loginForm = document.getElementById('loginForm');
+        const loginProfileSelect = document.getElementById('loginProfileSelect');
+        const loginPasscode = document.getElementById('loginPasscode');
+        const loginError = document.getElementById('loginError');
+        if (loginForm && loginPasscode) {
+          loginForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const chosenName = loginProfileSelect && loginProfileSelect.value ? loginProfileSelect.value : state.activeProfileName;
+            const targetProfile = state.profiles.find((p) => p.name === chosenName);
+            const entered = loginPasscode.value.trim();
+
+            if (!targetProfile || entered !== targetProfile.passcode) {
+              if (loginError) loginError.classList.remove('hidden');
+              return;
+            }
+            if (loginError) loginError.classList.add('hidden');
+            state.activeProfileName = targetProfile.name;
+            loginPasscode.value = '';
+            state.authenticated = true;
+            saveState();
+            renderAll();
+            showToast(`Signed in as ${getCurrentProfile().name} (${getCurrentProfile().role}).`);
+          });
+        }
+
+        const switchProfileBtn = document.getElementById('switchProfileBtn');
+        if (switchProfileBtn) {
+          switchProfileBtn.addEventListener('click', () => {
+            state.authenticated = false;
+            state.hasCreatedAccount = false;
+            state.authMode = 'login';
+            saveState();
+            renderAll();
+            if (loginPasscode) loginPasscode.value = '';
+            if (loginError) loginError.classList.add('hidden');
+          });
+        }
+
+        document.querySelectorAll('.nav-tab').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const tab = btn.getAttribute('data-tab');
+            if (tab) setActiveTab(tab);
+          });
+        });
+
+        const monthFilter = document.getElementById('monthFilter');
+        if (monthFilter) {
+          monthFilter.addEventListener('change', () => {
+            state.month = monthFilter.value;
+            saveState();
+            renderOverview();
+            renderLedger();
+          });
+        }
+
+
+
+        const expBtn = document.getElementById('typeExpenseBtn');
+        const conBtn = document.getElementById('typeContributionBtn');
+        if (expBtn) expBtn.addEventListener('click', () => setEntryType('expense'));
+        if (conBtn) conBtn.addEventListener('click', () => setEntryType('contribution'));
+
+        const entryForm = document.getElementById('entryForm');
+        if (entryForm) {
+          entryForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            if (!canAddEntries()) {
+              showToast('Viewer profiles cannot add entries.');
+              return;
+            }
+            const typeInput = document.getElementById('entryType');
+            const amountInput = document.getElementById('entryAmount');
+            const dateInput = document.getElementById('entryDate');
+            const memberInput = document.getElementById('entryMember');
+            const catInput = document.getElementById('entryCategory');
+            const methInput = document.getElementById('entryMethod');
+            const noteInput = document.getElementById('entryNote');
+
+            const amountVal = parseFloat(amountInput ? amountInput.value : '');
+            if (!Number.isFinite(amountVal) || amountVal <= 0) {
+              showToast('Please enter a valid positive amount.');
+              return;
+            }
+
+            const current = getCurrentProfile();
+            const typeVal = typeInput ? typeInput.value : 'expense';
+            const dateVal = (dateInput && dateInput.value) || '2026-12-17';
+            const memberVal =
+              current.role === 'Mom' || current.role === 'Son'
+                ? current.name
+                : ((memberInput && memberInput.value) || current.name || 'Member');
+            const noteVal = (noteInput ? noteInput.value : '').trim();
+
+            const newEntry = {
+              id: `e-${Date.now()}`,
+              type: typeVal,
+              amount: amountVal,
+              date: dateVal,
+              member: memberVal,
+              category: typeVal === 'expense' ? ((catInput && catInput.value) || 'Other') : 'Contribution',
+              method: typeVal === 'contribution' ? ((methInput && methInput.value) || 'Cash') : '',
+              note: noteVal || (typeVal === 'contribution' ? 'Household contribution' : 'Household expense')
+            };
+
+            state.entries.unshift(newEntry);
+            if (dateVal.length >= 7 && state.month !== 'all') {
+              const entryMonth = dateVal.slice(0, 7);
+              const monthSel = document.getElementById('monthFilter');
+              if (monthSel && Array.from(monthSel.options).some((opt) => opt.value === entryMonth)) {
+                state.month = entryMonth;
+              }
+            }
+
+            saveState();
+            if (amountInput) amountInput.value = '';
+            if (noteInput) noteInput.value = '';
+            setActiveTab('overview');
+            renderAll();
+            showToast(`Saved ${typeVal} of ${formatMoney(amountVal)} for ${memberVal}.`);
+          });
+        }
+
+        const resetFormBtn = document.getElementById('resetFormBtn');
+        if (resetFormBtn) {
+          resetFormBtn.addEventListener('click', () => {
+            const amountInput = document.getElementById('entryAmount');
+            const noteInput = document.getElementById('entryNote');
+            if (amountInput) amountInput.value = '';
+            if (noteInput) noteInput.value = '';
+            setEntryType('expense');
+            hideToast();
+          });
+        }
+
+        const filterType = document.getElementById('filterType');
+        const filterMember = document.getElementById('filterMember');
+        const filterSearch = document.getElementById('filterSearch');
+
+        if (filterType) {
+          filterType.addEventListener('change', () => {
+            state.filters.type = filterType.value;
+            saveState();
+            renderLedger();
+          });
+        }
+        if (filterMember) {
+          filterMember.addEventListener('change', () => {
+            state.filters.member = filterMember.value;
+            saveState();
+            renderLedger();
+          });
+        }
+        if (filterSearch) {
+          filterSearch.addEventListener('input', () => {
+            state.filters.search = filterSearch.value;
+            saveState();
+            renderLedger();
+          });
+        }
+
+        const addMemberForm = document.getElementById('addMemberForm');
+        if (addMemberForm) {
+          addMemberForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            if (!canManageProfiles()) {
+              showToast('Only a Dad profile can add new profiles.');
+              return;
+            }
+            const nameInput = document.getElementById('newMemberName');
+            const roleSelect = document.getElementById('newMemberRole');
+            const cleanName = (nameInput ? nameInput.value : '').trim();
+            const cleanRole = roleSelect && ROLES.includes(roleSelect.value) ? roleSelect.value : 'Son';
+
+            if (!cleanName) return;
+            const alreadyExists = state.profiles.some((p) => p.name.toLowerCase() === cleanName.toLowerCase());
+            if (alreadyExists) {
+              showToast(`Profile "${cleanName}" already exists and cannot be created again.`);
+              return;
+            }
+
+            state.profiles.push({ name: cleanName, role: cleanRole });
+            showToast(`Created ${cleanName} (${cleanRole}).`);
+            saveState();
+            if (nameInput) nameInput.value = '';
+            renderAll();
+          });
+        }
+
+        const exportCsvBtn = document.getElementById('exportCsvBtn');
+        const csvPreviewBox = document.getElementById('csvPreviewBox');
+        const csvOutputArea = document.getElementById('csvOutputArea');
+        if (exportCsvBtn && csvPreviewBox && csvOutputArea) {
+          exportCsvBtn.addEventListener('click', () => {
+            const header = ['ID', 'Date', 'Type', 'Member', 'Category', 'Method', 'Amount', 'Note'];
+            const rows = state.entries.map((item) => [
+              item.id,
+              item.date,
+              item.type,
+              item.member,
+              item.category,
+              item.method,
+              item.amount,
+              item.note
+            ]);
+            const csvLines = [header, ...rows]
+              .map((row) =>
+                row
+                  .map((cell) => `"${String(cell ?? '').replace(/"/g, '""')}"`)
+                  .join(',')
+              )
+              .join('\n');
+
+            csvOutputArea.value = csvLines;
+            csvPreviewBox.classList.remove('hidden');
+
+            try {
+              const blob = new Blob([csvLines], { type: 'text/csv;charset=utf-8;' });
+              const url = URL.createObjectURL(blob);
+              const link = document.createElement('a');
+              link.href = url;
+              link.download = `home-ledger-${state.month}.csv`;
+              document.body.appendChild(link);
+              link.click();
+              document.body.removeChild(link);
+              setTimeout(() => URL.revokeObjectURL(url), 1000);
+            } catch (err) {
+              // Fallback text area remains visible for copying
+            }
+            showToast('CSV snapshot ready and exported.');
+          });
+        }
+
+        const restoreSampleBtn = document.getElementById('restoreSampleBtn');
+        if (restoreSampleBtn) {
+          restoreSampleBtn.addEventListener('click', () => {
+            const freshProfiles = DEFAULT_PROFILES.map((p) => ({ ...p }));
+            state = {
+              authenticated: true,
+              authMode: 'create',
+              activeProfileName: freshProfiles[0].name,
+              activeTab: 'overview',
+              month: '2026-12',
+              currency: '৳',
+              profiles: freshProfiles,
+              entries: [...DEFAULT_ENTRIES],
+              filters: { type: 'all', member: 'all', search: '' }
+            };
+            saveState();
+            renderAll();
+            showToast('Restored default profiles and sample entries.');
+          });
+        }
+
+        const openInstallBtn = document.getElementById('openInstallGuideBtn');
+        const closeInstallBtn = document.getElementById('closeInstallModalBtn');
+        const gotItInstallBtn = document.getElementById('gotItInstallBtn');
+        const installModal = document.getElementById('installModal');
+
+        if (openInstallBtn && installModal) {
+          openInstallBtn.addEventListener('click', () => installModal.classList.remove('hidden'));
+        }
+        if (closeInstallBtn && installModal) {
+          closeInstallBtn.addEventListener('click', () => installModal.classList.add('hidden'));
+        }
+        if (gotItInstallBtn && installModal) {
+          gotItInstallBtn.addEventListener('click', () => installModal.classList.add('hidden'));
+        }
+
+        const dismissToastBtn = document.getElementById('dismissToastBtn');
+        if (dismissToastBtn) dismissToastBtn.addEventListener('click', hideToast);
+      }
+
+      loadState();
+      bindEvents();
+      setEntryType('expense');
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
